@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { serializeForEdit, normalizeEditedValue } from './firestoreUtils';
+import {
+  convertToFirestoreValue,
+  formatDisplayValue,
+  getValueType,
+  normalizeEditedValue,
+  parseFirestoreValue,
+  serializeForEdit,
+} from './firestoreUtils';
 
 describe('serializeForEdit', () => {
   it('serializes a Firestore timestamp to an ISO date string', () => {
@@ -62,5 +69,30 @@ describe('normalizeEditedValue', () => {
   it('passes explicit timestamp objects through unchanged', () => {
     const value = { _seconds: 1767225600, _nanoseconds: 0 };
     expect(normalizeEditedValue(value, value)).toBe(value);
+  });
+});
+
+describe('reference values', () => {
+  const ref = { _reference: 'users/1' };
+
+  it('detects and displays a reference marker', () => {
+    expect(getValueType(ref)).toBe('Reference');
+    expect(formatDisplayValue(ref, 'Reference')).toBe('users/1');
+  });
+
+  it('serializes a reference marker to its path for editing', () => {
+    expect(serializeForEdit(ref, 'Reference')).toBe('users/1');
+  });
+
+  it('restores the reference type after editing its path', () => {
+    expect(normalizeEditedValue('users/2', ref)).toEqual({ _reference: 'users/2' });
+  });
+
+  it('parses referenceValue into a marker', () => {
+    expect(parseFirestoreValue({ referenceValue: 'users/1' })).toEqual(ref);
+  });
+
+  it('encodes a marker into referenceValue', () => {
+    expect(convertToFirestoreValue(ref)).toEqual({ referenceValue: 'users/1' });
   });
 });

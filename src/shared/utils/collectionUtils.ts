@@ -3,7 +3,7 @@
  * Handles document filtering, sorting, and field extraction
  */
 
-import { FirestoreValue } from './firestoreUtils';
+import { FirestoreValue, isFirestoreReference } from './firestoreUtils';
 
 /**
  * Filter operators and their comparison functions
@@ -70,6 +70,7 @@ export const extractQueryableFields = (documents: Document[]): string[] => {
 
       const isSpecialFirestoreValue =
         childValue instanceof Date ||
+        isFirestoreReference(childValue) ||
         (typeof childValue === 'object' &&
           childValue !== null &&
           ('_seconds' in childValue || '_latitude' in childValue));
@@ -133,7 +134,7 @@ export const filterDocumentsByText = (documents: Document[], searchText: string)
     if (doc.data) {
       for (const [key, value] of Object.entries(doc.data)) {
         const keyLower = key.toLowerCase();
-        const valueLower = String(value).toLowerCase();
+        const valueLower = (isFirestoreReference(value) ? value._reference : String(value)).toLowerCase();
 
         if (keyLower.includes(search) || valueLower.includes(search)) {
           return true;

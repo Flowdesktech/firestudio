@@ -37,6 +37,28 @@ function getDb() {
 }
 
 /**
+ * Resolves an app reference marker into a firebase-admin DocumentReference.
+ * Accepts full resource names and relative paths; dbRef.doc() needs the relative form.
+ * @param {string} referencePath - Resource name or relative document path
+ * @returns {*} - firebase-admin DocumentReference
+ */
+function documentReferenceFromResourceName(referencePath) {
+  if (typeof referencePath !== 'string' || !referencePath.trim()) {
+    throw new Error('Document reference path is required');
+  }
+  const clean = referencePath.trim().replace(/^\/+|\/+$/g, '');
+  const segments = clean.split('/');
+  const isFullResourceName =
+    segments.length >= 6 &&
+    segments[0] === 'projects' &&
+    segments[2] === 'databases' &&
+    segments[4] === 'documents';
+  const relativePath = isFullResourceName ? segments.slice(5).join('/') : clean;
+  if (!relativePath) throw new Error('Document reference path is required');
+  return dbRef.doc(relativePath);
+}
+
+/**
  * Registers all Firestore IPC handlers
  */
 function registerHandlers() {
@@ -101,7 +123,14 @@ function registerHandlers() {
       const docRef = documentId
         ? dbRef.collection(collectionPath).doc(documentId)
         : dbRef.collection(collectionPath).doc();
-      await docRef.set(toFirestoreAdminValue(data, { Timestamp, GeoPoint, FieldValue }));
+      await docRef.set(
+        toFirestoreAdminValue(data, {
+          Timestamp,
+          GeoPoint,
+          FieldValue,
+          resolveDocumentReference: documentReferenceFromResourceName,
+        }),
+      );
       return { success: true, documentId: docRef.id };
     } catch (error) {
       return { success: false, error: error.message };
@@ -112,7 +141,14 @@ function registerHandlers() {
   ipcMain.handle('firestore:updateDocument', async (event, { documentPath, data }) => {
     try {
       if (!dbRef) throw new Error('Not connected to Firebase');
-      await dbRef.doc(documentPath).update(toFirestoreAdminValue(data, { Timestamp, GeoPoint, FieldValue }));
+      await dbRef.doc(documentPath).update(
+        toFirestoreAdminValue(data, {
+          Timestamp,
+          GeoPoint,
+          FieldValue,
+          resolveDocumentReference: documentReferenceFromResourceName,
+        }),
+      );
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -123,7 +159,14 @@ function registerHandlers() {
   ipcMain.handle('firestore:setDocument', async (event, { documentPath, data }) => {
     try {
       if (!dbRef) throw new Error('Not connected to Firebase');
-      await dbRef.doc(documentPath).set(toFirestoreAdminValue(data, { Timestamp, GeoPoint, FieldValue }));
+      await dbRef.doc(documentPath).set(
+        toFirestoreAdminValue(data, {
+          Timestamp,
+          GeoPoint,
+          FieldValue,
+          resolveDocumentReference: documentReferenceFromResourceName,
+        }),
+      );
       return { success: true };
     } catch (error) {
       return { success: false, error: error.message };
@@ -212,7 +255,15 @@ function registerHandlers() {
 
         for (const [docId, docData] of Object.entries(data)) {
           const docRef = dbRef.collection(collectionPath).doc(docId);
-          batch.set(docRef, toFirestoreAdminValue(docData, { Timestamp, GeoPoint, FieldValue }));
+          batch.set(
+            docRef,
+            toFirestoreAdminValue(docData, {
+              Timestamp,
+              GeoPoint,
+              FieldValue,
+              resolveDocumentReference: documentReferenceFromResourceName,
+            }),
+          );
           count++;
           if (count >= 500) {
             await batch.commit();

@@ -60,3 +60,52 @@ it('wraps complete values without saving data and remembers the preference', asy
     vi.unstubAllGlobals();
   }
 }, 15000);
+
+it('edits a reference cell inline instead of opening the JSON dialog', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const reference = { _reference: 'projects/p/databases/(default)/documents/users/1' };
+  const onCellEdit = vi.fn();
+  const props = {
+    documents: [{ id: 'doc-1', data: { owner: reference } }],
+    visibleFields: ['owner'],
+    editingCell: null,
+    editValue: '',
+    setEditValue: vi.fn(),
+    onCellEdit,
+    onCellSave: vi.fn(),
+    onCellKeyDown: vi.fn(),
+    columnWidths: {},
+    setColumnWidths: vi.fn(),
+    getType: getValueType,
+    getTypeColor,
+    formatValue: formatDisplayValue,
+    selectedRows: [],
+    setSelectedRows: vi.fn(),
+  };
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        React.createElement(
+          ThemeProvider,
+          { theme: createAppTheme('light', 'medium') },
+          React.createElement(TableView, props),
+        ),
+      ),
+    );
+    const cell = Array.from(container.querySelectorAll('div')).find((el) => el.title === reference._reference)!;
+    expect(cell.textContent).toBe(reference._reference);
+
+    await act(async () => {
+      cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    });
+
+    expect(onCellEdit).toHaveBeenCalledWith('doc-1', 'owner', reference);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+}, 15000);

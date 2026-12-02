@@ -6,9 +6,10 @@
 /**
  * Converts a JS value to Firestore REST API format
  * @param {*} value - JavaScript value to convert
+ * @param {Function} [normalizeReferencePath] - Converts a reference path into a full REST resource name
  * @returns {Object} - Firestore REST API value object
  */
-function convertToFirestoreValue(value) {
+function convertToFirestoreValue(value, normalizeReferencePath) {
   if (value === null) return { nullValue: null };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number') {
@@ -16,9 +17,12 @@ function convertToFirestoreValue(value) {
   }
   if (typeof value === 'string') return { stringValue: value };
   if (Array.isArray(value)) {
-    return { arrayValue: { values: value.map(convertToFirestoreValue) } };
+    return { arrayValue: { values: value.map((item) => convertToFirestoreValue(item, normalizeReferencePath)) } };
   }
   if (typeof value === 'object') {
+    if (typeof value._reference === 'string') {
+      return { referenceValue: normalizeReferencePath ? normalizeReferencePath(value._reference) : value._reference };
+    }
     // Check for special Firestore types
     if (value._seconds !== undefined) {
       const date = new Date(value._seconds * 1000);
@@ -35,7 +39,7 @@ function convertToFirestoreValue(value) {
     // Regular map/object
     const fields = {};
     for (const [k, v] of Object.entries(value)) {
-      fields[k] = convertToFirestoreValue(v);
+      fields[k] = convertToFirestoreValue(v, normalizeReferencePath);
     }
     return { mapValue: { fields } };
   }
@@ -44,15 +48,16 @@ function convertToFirestoreValue(value) {
 
 /**
  * Converts app-shaped data into firebase-admin compatible values.
- * The UI works with `{ _seconds, _nanoseconds }` timestamps and
- * `{ _latitude, _longitude }` geopoints; the Admin SDK needs real
- * Timestamp/GeoPoint instances, otherwise it persists them as plain maps.
+ * The UI works with `{ _seconds, _nanoseconds }` timestamps,
+ * `{ _latitude, _longitude }` geopoints and `{ _reference }` references;
+ * the Admin SDK needs real Timestamp/GeoPoint/DocumentReference instances,
+ * otherwise it persists them as plain maps/strings.
  * Constructors are injected so this module stays free of firebase-admin.
  * @param {*} value - App-shaped value to convert
- * @param {Object} opts - { Timestamp, GeoPoint, FieldValue } constructors
+ * @param {Object} opts - { Timestamp, GeoPoint, FieldValue, resolveDocumentReference } helpers
  * @returns {*} - Value safe to hand to the firebase-admin SDK
  */
-function toFirestoreAdminValue(value, { Timestamp, GeoPoint, FieldValue } = {}) {
+function toFirestoreAdminValue(value, { Timestamp, GeoPoint, FieldValue, resolveDocumentReference } = {}) {
   if (value === null || value === undefined) return value;
   if (value instanceof Date) {
     const time = value.getTime();
@@ -64,7 +69,13 @@ function toFirestoreAdminValue(value, { Timestamp, GeoPoint, FieldValue } = {}) 
   if (typeof FieldValue === 'function' && value instanceof FieldValue) return value;
 
   if (Array.isArray(value)) {
-    return value.map((item) => toFirestoreAdminValue(item, { Timestamp, GeoPoint, FieldValue }));
+    return value.map((item) => toFirestoreAdminValue(item, { Timestamp, GeoPoint, FieldValue, resolveDocumentReference }));
+  }
+  if (typeof value._reference === 'string') {
+    if (typeof resolveDocumentReference !== 'function') {
+      throw new Error('resolveDocumentReference is required to write DocumentReference values');
+    }
+    return resolveDocumentReference(value._reference);
   }
 
   // Timestamp shapes: { _seconds, _nanoseconds } or { seconds, nanoseconds }.
@@ -88,7 +99,7 @@ function toFirestoreAdminValue(value, { Timestamp, GeoPoint, FieldValue } = {}) 
   // Plain map: rebuild recursively, never mutate the input.
   const result = {};
   for (const [key, item] of Object.entries(value)) {
-    result[key] = toFirestoreAdminValue(item, { Timestamp, GeoPoint, FieldValue });
+    result[key] = toFirestoreAdminValue(item, { Timestamp, GeoPoint, FieldValue, resolveDocumentReference });
   }
   return result;
 }
@@ -125,7 +136,7 @@ function parseFirestoreValue(value) {
     return parseFirestoreDocument(value.mapValue.fields || {});
   }
   if (value.referenceValue !== undefined) {
-    return value.referenceValue;
+    return { _reference: value.referenceValue };
   }
   return value;
 }
@@ -157,8 +168,8 @@ function dataToFirestoreFields(data) {
 }
 
 /**
- * Decodes a Firestore document into plain cloneable data.
- * Unlike doc.data(), references become plain strings instead of
+ * Decodes a Firestore document into plain, IPC-cloneable data.
+ * Unlike doc.data(), references become `{ _reference }` markers instead of
  * DocumentReference instances, which cannot cross the IPC boundary.
  * @param {Object} doc - Firestore DocumentSnapshot
  * @returns {Object} - Plain data object
