@@ -76,6 +76,7 @@ import TableView from './TableView';
 import TreeView from './TreeView';
 import JsonView from './JsonView';
 import { useTreeSubcollections } from '../hooks/useTreeSubcollections';
+import { useTreeExpansion } from '../hooks/useTreeExpansion';
 import CreateDocumentDialog from './CreateDocumentDialog';
 import AddFieldDialog from './tree/AddFieldDialog';
 import SettingsDialog from '../../../app/components/SettingsDialog';
@@ -388,7 +389,7 @@ const CollectionTab: React.FC<CollectionTabProps> = ({
   // Local UI State
   const [viewMode, setViewMode] = useState<ViewMode>(defaultViewType);
 
-  const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({});
+  const { expandedNodes, toggleNode } = useTreeExpansion(documents, collectionPath);
   const [filterText, setFilterText] = useState('');
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -418,13 +419,6 @@ const CollectionTab: React.FC<CollectionTabProps> = ({
   // Nested subcollection data (shared with the tree view so saves can refresh it)
   const { subcollectionsByDocPath, documentsByPath, ensureSubcollections, ensureDocuments, refreshDocuments } =
     useTreeSubcollections(project, firestoreDatabaseId);
-
-  // Initialize expanded nodes when documents load
-  useEffect(() => {
-    if (documents.length > 0) {
-      setExpandedNodes({ [collectionPath]: true });
-    }
-  }, [documents, collectionPath]);
 
   // Update JSON edit data when switching to JSON view
   useEffect(() => {
@@ -515,10 +509,6 @@ const CollectionTab: React.FC<CollectionTabProps> = ({
       'info',
     );
   }, [dispatch, project.projectId, collectionPath, showMessage, isCollectionFavorite]);
-
-  const toggleNode = useCallback((path: string) => {
-    setExpandedNodes((prev) => ({ ...prev, [path]: !prev[path] }));
-  }, []);
 
   // Cell Editing Handlers
   const handleCellEdit = useCallback(
