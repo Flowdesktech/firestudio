@@ -6,6 +6,7 @@
 // Firestore data utilities
 export {
   FIRESTORE_OPERATORS,
+  isFirestoreReference,
   getValueType,
   formatDisplayValue,
   getTypeColor,
@@ -17,6 +18,7 @@ export {
   serializeForEdit,
   normalizeEditedValue,
 } from './firestoreUtils';
+export type { FirestoreReference } from './firestoreUtils';
 
 // Query parsing and building utilities
 export {

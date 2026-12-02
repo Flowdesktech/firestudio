@@ -128,7 +128,13 @@ const AddFieldDialog: React.FC<AddFieldDialogProps> = ({ open, parentPathLabel, 
     return '';
   })();
 
-  const isValid = !nameError && !jsonError && !geoError && !numberError && !timestampError;
+  const referenceError = (() => {
+    if (fieldType !== 'Reference') return '';
+    if (!referenceValue.trim()) return 'Reference path is required';
+    return '';
+  })();
+
+  const isValid = !nameError && !jsonError && !geoError && !numberError && !timestampError && !referenceError;
 
   const buildValue = (): FirestoreValue => {
     switch (fieldType) {
@@ -152,7 +158,7 @@ const AddFieldDialog: React.FC<AddFieldDialogProps> = ({ open, parentPathLabel, 
       case 'Map':
         return JSON.parse(jsonValue) as FirestoreValue;
       case 'Reference':
-        return referenceValue;
+        return { _reference: referenceValue.trim() };
       default:
         return stringValue;
     }
@@ -351,6 +357,8 @@ const AddFieldDialog: React.FC<AddFieldDialogProps> = ({ open, parentPathLabel, 
             onChange={(e) => setReferenceValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="projects/p/databases/d/documents/c/doc"
+            error={Boolean(referenceError)}
+            helperText={referenceError || 'Document path, e.g. projects/p/databases/(default)/documents/users/1'}
             sx={{
               mt: 2,
               '& .MuiInputBase-input': { fontFamily: MONOSPACE_FONT_FAMILY, fontSize: '0.9rem' },

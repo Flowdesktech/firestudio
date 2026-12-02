@@ -30,6 +30,20 @@ function databaseIdFromHandlerParams(params, fallback = '(default)') {
   return fallback;
 }
 
+/** Expands an app reference path into the full REST resource name. */
+function toFullReferencePath(referencePath, projectId, databaseId) {
+  const trimmed = referencePath.trim().replace(/^\/+/, '');
+  const segments = trimmed.split('/');
+  const isFullResourceName =
+    segments.length >= 6 &&
+    segments[0] === 'projects' &&
+    segments[2] === 'databases' &&
+    segments[4] === 'documents';
+  if (isFullResourceName) return trimmed;
+  const dbSeg = firestoreDbPathSegment(databaseIdFromHandlerParams({ databaseId }));
+  return `projects/${projectId}/databases/${dbSeg}/documents/${trimmed}`;
+}
+
 function parseDatabaseIdFromResourceName(name) {
   if (!name || typeof name !== 'string') return '(default)';
   const m = name.match(/\/databases\/([^/]+)$/);
@@ -559,7 +573,7 @@ function registerHandlers() {
     try {
       const fields = {};
       for (const [key, value] of Object.entries(data)) {
-        fields[key] = convertToFirestoreValue(value);
+        fields[key] = convertToFirestoreValue(value, (ref) => toFullReferencePath(ref, projectId, databaseId));
       }
 
       const dbSeg = firestoreDbPathSegment(databaseIdFromHandlerParams({ databaseId }));

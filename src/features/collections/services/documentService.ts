@@ -8,6 +8,7 @@ import {
   FirestoreValue,
   FirestoreTimestamp as SharedFirestoreTimestamp,
   getValueType,
+  isFirestoreReference,
 } from '../../../shared/utils/firestoreUtils';
 
 interface FirestoreTimestamp {
@@ -81,6 +82,10 @@ export const documentService = {
    * @returns Transformed value
    */
   transformValueForSave(oldValue: FirestoreValue, newValue: FirestoreValue): FirestoreValue {
+    if (isFirestoreReference(oldValue) && typeof newValue === 'string') {
+      return { _reference: newValue };
+    }
+
     // If old was Firestore timestamp and new is ISO string, convert to timestamp
     if (this.isFirestoreTimestamp(oldValue) && typeof newValue === 'string' && this.isIsoDateString(newValue)) {
       return this.toFirestoreTimestamp(new Date(newValue)) as unknown as SharedFirestoreTimestamp;

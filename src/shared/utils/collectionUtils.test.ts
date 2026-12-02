@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractQueryableFields, normalizeFirestorePath, resolveSimpleQueryPath } from './collectionUtils';
+import { extractQueryableFields, filterDocumentsByText, normalizeFirestorePath, resolveSimpleQueryPath } from './collectionUtils';
 
 describe('extractQueryableFields', () => {
   it('includes top-level and nested map field paths', () => {
@@ -28,10 +28,19 @@ describe('extractQueryableFields', () => {
             tags: ['one', 'two'],
             createdAt: { _seconds: 123, _nanoseconds: 0 },
             location: { _latitude: 10, _longitude: 20 },
+            owner: { _reference: 'users/1' },
           },
         },
       ]),
-    ).toEqual(['createdAt', 'location', 'tags']);
+    ).toEqual(['createdAt', 'location', 'owner', 'tags']);
+  });
+});
+
+describe('filterDocumentsByText', () => {
+  it('matches a reference by its document path', () => {
+    const documents = [{ id: 'doc-1', data: { owner: { _reference: 'users/u1' } } }];
+
+    expect(filterDocumentsByText(documents, 'users/u1')).toHaveLength(1);
   });
 });
 

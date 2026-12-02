@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, FormControlLabel, Switch, useTheme } from '@mui/material';
 import { isFirestoreTimestamp, isUnixTimestampMs } from '../../../shared/utils/dateUtils';
-import { FirestoreValue } from '../../../shared/utils/firestoreUtils';
+import { FirestoreValue, isFirestoreReference } from '../../../shared/utils/firestoreUtils';
 import { Document } from '../store/collectionSlice';
 import { TableThemeColors } from '../../../app/theme';
 
@@ -102,7 +102,7 @@ const TableView: React.FC<TableViewProps> = ({
   // --- Helpers ---
 
   const shouldUseDialogEditor = (value: FirestoreValue) => {
-    if (isFirestoreTimestamp(value) || value instanceof Date) return false;
+    if (isFirestoreTimestamp(value) || isFirestoreReference(value) || value instanceof Date) return false;
     if (Array.isArray(value) || (typeof value === 'object' && value !== null)) return true;
     if (typeof value === 'string') {
       return value.includes('\n') || value.length > LONG_TEXT_THRESHOLD;

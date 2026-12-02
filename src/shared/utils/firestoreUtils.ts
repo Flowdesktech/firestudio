@@ -18,6 +18,7 @@ export type FirestoreValue =
   | number
   | boolean
   | Date
+  | FirestoreReference
   | FirestoreTimestamp
   | FirestoreGeoPoint
   | FirestoreValue[]
@@ -32,6 +33,16 @@ export interface FirestoreGeoPoint {
   _latitude: number;
   _longitude: number;
 }
+
+export interface FirestoreReference {
+  _reference: string;
+}
+
+export const isFirestoreReference = (value: unknown): value is FirestoreReference =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  typeof (value as FirestoreReference)._reference === 'string';
 
 // Firestore REST API value types
 export interface FirestoreRestValue {
@@ -72,6 +83,7 @@ export const getValueType = (value: FirestoreValue): string => {
   if (value instanceof Date) return 'Timestamp';
   if (Array.isArray(value)) return 'Array';
   if (typeof value === 'object' && '_seconds' in value) return 'Timestamp';
+  if (isFirestoreReference(value)) return 'Reference';
   if (typeof value === 'object' && '_latitude' in value) return 'GeoPoint';
   if (typeof value === 'object') return 'Map';
   if (typeof value === 'string') return 'String';
@@ -95,6 +107,7 @@ export const formatDisplayValue = (value: FirestoreValue, type: string): string 
     const gp = value as FirestoreGeoPoint;
     return `(${gp._latitude}, ${gp._longitude})`;
   }
+  if (type === 'Reference' && isFirestoreReference(value)) return value._reference;
   if (type === 'Array' || type === 'Map') return '';
   if (type === 'String') return value as string;
   return String(value);
@@ -106,6 +119,7 @@ export const formatDisplayValue = (value: FirestoreValue, type: string): string 
 export const getTypeColor = (type: string, isDark: boolean): string => {
   const lightColors: Record<string, string> = {
     String: '#0d47a1',
+    Reference: '#0d47a1',
     Integer: '#0d47a1',
     Number: '#0d47a1',
     Boolean: '#0d47a1',
@@ -121,6 +135,7 @@ export const getTypeColor = (type: string, isDark: boolean): string => {
 
   const darkColors: Record<string, string> = {
     String: '#9cdcfe',
+    Reference: '#9cdcfe',
     Integer: '#b5cea8',
     Number: '#b5cea8',
     Boolean: '#569cd6',
@@ -158,6 +173,7 @@ export const convertToFirestoreValue = (value: FirestoreValue): FirestoreRestVal
   if (Array.isArray(value)) {
     return { arrayValue: { values: value.map(convertToFirestoreValue) } };
   }
+  if (isFirestoreReference(value)) return { referenceValue: value._reference };
   return { stringValue: String(value) };
 };
 
@@ -208,7 +224,7 @@ export const parseFirestoreValue = (value: FirestoreRestValue | null | undefined
     return parseFirestoreFields(value.mapValue.fields || {});
   }
 
-  if (value.referenceValue !== undefined) return value.referenceValue;
+  if (value.referenceValue !== undefined) return { _reference: value.referenceValue };
 
   return null;
 };
@@ -241,6 +257,7 @@ export const serializeForEdit = (value: FirestoreValue, type: string): string =>
   }
   if (value === undefined) return '';
   if (value === null) return 'null';
+  if (type === 'Reference' && isFirestoreReference(value)) return value._reference;
   return String(value);
 };
 
@@ -250,6 +267,10 @@ export const serializeForEdit = (value: FirestoreValue, type: string): string =>
  * original value was a Firestore timestamp or a Unix timestamp in ms.
  */
 export const normalizeEditedValue = (newValue: FirestoreValue, oldValue: FirestoreValue): FirestoreValue => {
+  if (isFirestoreReference(oldValue) && typeof newValue === 'string') {
+    return { _reference: newValue };
+  }
+
   if (typeof newValue === 'string' && (isIsoDateString(newValue) || isDateTimeLocalString(newValue))) {
     if (isFirestoreTimestamp(oldValue)) {
       const date = new Date(newValue);

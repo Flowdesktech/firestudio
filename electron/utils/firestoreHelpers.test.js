@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createRequire } from 'module';
 
 const require_ = createRequire(import.meta.url);
-const { toFirestoreAdminValue } = require_('./firestoreHelpers');
+const { toFirestoreAdminValue, convertToFirestoreValue, parseFirestoreValue } = require_('./firestoreHelpers');
 
 class FakeTimestamp {
   constructor(seconds, nanoseconds) {
@@ -108,5 +108,41 @@ describe('toFirestoreAdminValue', () => {
     expect(result.nested).not.toBe(input.nested);
     expect(input.createdAt).toEqual({ _seconds: 5, _nanoseconds: 0 });
     expect(input.nested).toEqual({ a: 1 });
+  });
+});
+
+describe('reference values', () => {
+  const fullPath = 'projects/p/databases/(default)/documents/users/1';
+
+  it('decodes referenceValue into an IPC-cloneable marker', () => {
+    expect(parseFirestoreValue({ referenceValue: fullPath })).toEqual({ _reference: fullPath });
+  });
+
+  it('encodes a reference marker and normalizes its path', () => {
+    const normalized = convertToFirestoreValue(
+      { _reference: 'users/1' },
+      (path) => `projects/p/databases/(default)/documents/${path}`,
+    );
+
+    expect(normalized).toEqual({ referenceValue: fullPath });
+  });
+
+  it('resolves reference markers with the admin resolver, including nested values', () => {
+    const resolved = { path: 'users/1' };
+    const resolveDocumentReference = vi.fn().mockReturnValue(resolved);
+
+    const result = toFirestoreAdminValue(
+      { owner: { _reference: fullPath }, refs: [{ _reference: 'users/1' }] },
+      { ...opts(), resolveDocumentReference },
+    );
+
+    expect(resolveDocumentReference).toHaveBeenCalledWith(fullPath);
+    expect(result).toEqual({ owner: resolved, refs: [resolved] });
+  });
+
+  it('requires a resolver when writing reference markers', () => {
+    expect(() => toFirestoreAdminValue({ _reference: fullPath }, opts())).toThrow(
+      'resolveDocumentReference is required',
+    );
   });
 });

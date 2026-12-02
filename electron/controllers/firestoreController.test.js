@@ -156,7 +156,7 @@ describe('firestoreController', () => {
     expect(result.documents.map((d) => d.id)).toEqual(['a']);
   });
 
-  it('getDocuments decodes reference fields into plain strings (IPC-cloneable)', async () => {
+  it('getDocuments decodes reference fields into cloneable markers', async () => {
     const snapshot = {
       docs: [
         {
@@ -186,7 +186,7 @@ describe('firestoreController', () => {
     const result = await handlers['firestore:getDocuments'](null, { collectionPath: 'col' });
 
     expect(result.success).toBe(true);
-    expect(result.documents[0].data.owner).toBe('projects/p/databases/(default)/documents/users/1');
+    expect(result.documents[0].data.owner).toEqual({ _reference: 'projects/p/databases/(default)/documents/users/1' });
     expect(result.documents[0].data.ts).toEqual({ _seconds: 1767225600, _nanoseconds: 0 });
   });
 
@@ -342,6 +342,22 @@ describe('firestoreController', () => {
     // The incoming payload must not be mutated.
     expect(data.createdAt).toEqual({ _seconds: 1767225600, _nanoseconds: 500 });
     expect(data.location).toEqual({ _latitude: 1.5, _longitude: -2.5 });
+  });
+
+  it('setDocument resolves reference markers into DocumentReferences before writing', async () => {
+    const set = vi.fn().mockResolvedValue(undefined);
+    const doc = vi.fn((path) => ({ path, set }));
+    setRefs(null, { doc });
+
+    const result = await handlers['firestore:setDocument'](null, {
+      documentPath: 'col/doc',
+      data: { owner: { _reference: 'projects/p/databases/(default)/documents/users/1' } },
+    });
+
+    expect(result.success).toBe(true);
+    expect(doc).toHaveBeenCalledWith('users/1');
+    expect(typeof set.mock.calls[0][0].owner).toBe('object');
+    expect(set.mock.calls[0][0].owner).toEqual(expect.objectContaining({ path: 'users/1' }));
   });
 
   it('updateDocument converts timestamps and geopoints before writing', async () => {

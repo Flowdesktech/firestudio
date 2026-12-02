@@ -52,3 +52,11 @@ describe('prepareDeleteData', () => {
     expect(JSON.stringify(data)).toBe(snapshot);
   });
 });
+
+describe('transformValueForSave', () => {
+  it('restores the reference marker when editing a reference path', () => {
+    expect(documentService.transformValueForSave({ _reference: 'users/1' }, 'users/2')).toEqual({
+      _reference: 'users/2',
+    });
+  });
+});
