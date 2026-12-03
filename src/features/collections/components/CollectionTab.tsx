@@ -63,6 +63,7 @@ import {
   documentsToJson,
   getErrorMessage,
   resolveSimpleQueryPath,
+  parseFirestoreReference,
 } from '../../../shared/utils';
 import { generateJsQueryFromSimpleParams } from '../../../shared/utils/queryUtils';
 import { documentService } from '../services/documentService';
@@ -819,6 +820,21 @@ const CollectionTab: React.FC<CollectionTabProps> = ({
     [theme.palette.mode],
   );
 
+  const handleNavigateReference = useCallback(
+    (value: FirestoreValue) => {
+      const parsed = parseFirestoreReference(value);
+      if (!parsed) return;
+      if (parsed.projectId !== project.projectId) {
+        showMessage?.(
+          `Reference points to project "${parsed.projectId}"; opening "${parsed.documentPath}" in current project.`,
+          'info',
+        );
+      }
+      onOpenCollection?.(parsed.documentPath, firestoreDatabaseId);
+    },
+    [project.projectId, firestoreDatabaseId, onOpenCollection, showMessage],
+  );
+
   return (
     <Box
       sx={{
@@ -955,6 +971,7 @@ const CollectionTab: React.FC<CollectionTabProps> = ({
                 formatValue={formatValue}
                 selectedRows={selectedRows}
                 setSelectedRows={setSelectedRows}
+                onNavigateReference={handleNavigateReference}
               />
             )}
 
@@ -982,6 +999,7 @@ const CollectionTab: React.FC<CollectionTabProps> = ({
                 ensureSubcollections={ensureSubcollections}
                 ensureDocuments={ensureDocuments}
                 refreshDocuments={refreshDocuments}
+                onNavigateReference={handleNavigateReference}
               />
             )}
 
