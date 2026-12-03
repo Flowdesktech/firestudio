@@ -43,6 +43,7 @@ interface CellRendererProps {
     originalValue: FirestoreValue;
   }) => void;
   setTempDateValue: (value: string) => void;
+  onNavigateReference?: (value: FirestoreValue) => void;
 }
 
 const CellRenderer: React.FC<CellRendererProps> = ({
@@ -71,9 +72,11 @@ const CellRenderer: React.FC<CellRendererProps> = ({
   setDateMenuAnchor,
   setDateMenuData,
   setTempDateValue,
+  onNavigateReference,
 }) => {
   const theme = useTheme();
   const cellRef = useRef<HTMLDivElement>(null);
+  const isReference = type === 'Reference' && Boolean(onNavigateReference);
 
   // Handle initial mount of editing components that need anchors
   useEffect(() => {
@@ -123,8 +126,22 @@ const CellRenderer: React.FC<CellRendererProps> = ({
 
   return (
     <div
-      title={typeof displayValue === 'string' ? displayValue : String(displayValue)}
-      onClick={() => onEdit(docId, field, value, true)} // Select cell
+      title={
+        isReference
+          ? `${displayValue} (Ctrl+Click to open document)`
+          : typeof displayValue === 'string'
+            ? displayValue
+            : String(displayValue)
+      }
+      onClick={(e) => {
+        if (!isEditing && isReference && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          onNavigateReference?.(value);
+          return;
+        }
+        onEdit(docId, field, value, true);
+      }} // Select cell
       onDoubleClick={() => !isEditing && onDoubleClick(docId, field, value)}
       style={{
         padding: '6px 8px',
@@ -133,9 +150,14 @@ const CellRenderer: React.FC<CellRendererProps> = ({
         ...(wrapText ? wrappedCellText : singleLineTruncation),
         color: value === undefined ? (isDark ? '#6b6b6b' : '#a0a0a0') : getTypeColor(type, isDark),
         fontStyle: value === undefined ? 'italic' : 'normal',
-        fontFamily: type === 'Array' || type === 'Map' || type === 'String' ? MONOSPACE_FONT_FAMILY : 'inherit',
+        fontFamily:
+          type === 'Array' || type === 'Map' || type === 'String' || type === 'Reference'
+            ? MONOSPACE_FONT_FAMILY
+            : 'inherit',
         fontSize: '0.8rem',
-        cursor: 'default',
+        cursor: isReference ? 'pointer' : 'default',
+        textDecoration: isReference && !isEditing ? 'underline' : 'none',
+        textUnderlineOffset: '2px',
         outline: isSelected ? `2px solid ${theme.palette.primary.main}` : 'none',
         outlineOffset: '-2px',
         backgroundColor: isSelected ? (isDark ? '#264f78' : '#cce5ff') : rowBg,

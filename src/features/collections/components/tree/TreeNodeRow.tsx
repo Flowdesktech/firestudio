@@ -86,6 +86,7 @@ const TreeNodeRow: React.FC<TreeNodeRowProps> = ({
     documentsByPath,
     ensureSubcollections,
     ensureDocuments,
+    onNavigateReference,
   } = ctx;
 
   const nodeType = isCollection ? 'Collection' : isDoc ? 'Document' : getType(value);
@@ -116,6 +117,8 @@ const TreeNodeRow: React.FC<TreeNodeRowProps> = ({
   };
   const isExpanded = expandedNodes[path];
   const displayValue = isExpandable ? '' : formatValue(value, nodeType);
+  const isReference =
+    !isCollection && !isDoc && !isExpandable && nodeType === 'Reference' && Boolean(onNavigateReference);
   const isEditing =
     !isCollection &&
     !isDoc &&
@@ -247,13 +250,23 @@ const TreeNodeRow: React.FC<TreeNodeRowProps> = ({
               )
             ) : (
               <Typography
-                title={displayValue}
-                onClick={() => docId && onCellEdit(docId, nodeKey, value, docData, docCollectionPath)}
+                title={isReference ? `${displayValue} (Ctrl+Click to open document)` : displayValue}
+                onClick={(e) => {
+                  if (isReference && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onNavigateReference?.(value);
+                    return;
+                  }
+                  if (docId) onCellEdit(docId, nodeKey, value, docData, docCollectionPath);
+                }}
                 sx={{
                   ...singleLineTruncation,
                   fontSize: '0.8rem',
                   color: getTypeColor(nodeType, isDark),
                   cursor: 'pointer',
+                  textDecoration: isReference ? 'underline' : 'none',
+                  textUnderlineOffset: '2px',
                   '&:hover': { bgcolor: 'action.hover', borderRadius: 0.5 },
                   p: 0.5,
                 }}

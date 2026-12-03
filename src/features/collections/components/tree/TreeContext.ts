@@ -43,6 +43,7 @@ export interface TreeContextValue {
   ensureSubcollections: (docPath: string) => void;
   ensureDocuments: (collectionPath: string) => void;
   refreshDocuments: (collectionPath: string) => void;
+  onNavigateReference?: (value: FirestoreValue) => void;
 }
 
 export const TreeContext = React.createContext<TreeContextValue | null>(null);

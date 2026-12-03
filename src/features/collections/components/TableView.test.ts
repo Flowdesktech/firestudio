@@ -60,3 +60,78 @@ it('wraps complete values without saving data and remembers the preference', asy
     vi.unstubAllGlobals();
   }
 }, 15000);
+
+it('navigates to referenced document on Ctrl+Click or Cmd+Click without selecting cell for edit', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const refValue = 'projects/demo-firestudio/databases/(default)/documents/users/user-1';
+  const onCellEdit = vi.fn();
+  const onNavigateReference = vi.fn();
+
+  const props = {
+    documents: [{ id: 'local-1', data: { userRef: refValue } }],
+    visibleFields: ['userRef'],
+    editingCell: null,
+    editValue: '',
+    setEditValue: vi.fn(),
+    onCellEdit,
+    onCellSave: vi.fn(),
+    onCellKeyDown: vi.fn(),
+    columnWidths: {},
+    setColumnWidths: vi.fn(),
+    getType: getValueType,
+    getTypeColor,
+    formatValue: formatDisplayValue,
+    selectedRows: [],
+    setSelectedRows: vi.fn(),
+    onNavigateReference,
+  };
+
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        React.createElement(
+          ThemeProvider,
+          { theme: createAppTheme('light', 'medium') },
+          React.createElement(TableView, props),
+        ),
+      ),
+    );
+
+    const getCell = () =>
+      Array.from(container.querySelectorAll('div')).find((el) => el.textContent === 'users/user-1')!;
+    expect(getCell()).toBeTruthy();
+    expect(getCell().title).toBe('users/user-1 (Ctrl+Click to open document)');
+    expect(getCell().style.outline).toBe('none');
+
+    await act(async () => {
+      getCell().dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    });
+    expect(onNavigateReference).toHaveBeenCalledWith(refValue);
+    expect(onCellEdit).not.toHaveBeenCalled();
+    expect(getCell().style.outline).toBe('none');
+
+    onNavigateReference.mockClear();
+
+    await act(async () => {
+      getCell().dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    });
+    expect(onNavigateReference).toHaveBeenCalledWith(refValue);
+    expect(onCellEdit).not.toHaveBeenCalled();
+    expect(getCell().style.outline).toBe('none');
+
+    onNavigateReference.mockClear();
+
+    await act(async () => {
+      getCell().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onNavigateReference).not.toHaveBeenCalled();
+    expect(getCell().style.outline).not.toBe('none');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  }
+}, 15000);

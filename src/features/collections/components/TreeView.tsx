@@ -32,6 +32,7 @@ interface TreeViewProps {
   ensureSubcollections: (docPath: string) => void;
   ensureDocuments: (collectionPath: string) => void;
   refreshDocuments: (collectionPath: string) => void;
+  onNavigateReference?: (value: FirestoreValue) => void;
 }
 
 const TreeView: React.FC<TreeViewProps> = ({
@@ -55,6 +56,7 @@ const TreeView: React.FC<TreeViewProps> = ({
   ensureSubcollections,
   ensureDocuments,
   refreshDocuments,
+  onNavigateReference,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -136,6 +138,7 @@ const TreeView: React.FC<TreeViewProps> = ({
       ensureSubcollections,
       ensureDocuments,
       refreshDocuments,
+      onNavigateReference,
     }),
     [
       collectionPath,
@@ -159,6 +162,7 @@ const TreeView: React.FC<TreeViewProps> = ({
       ensureSubcollections,
       ensureDocuments,
       refreshDocuments,
+      onNavigateReference,
     ],
   );
 

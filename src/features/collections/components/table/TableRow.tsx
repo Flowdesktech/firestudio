@@ -38,6 +38,7 @@ interface TableRowProps {
     originalValue: FirestoreValue;
   }) => void;
   setTempDateValue: (value: string) => void;
+  onNavigateReference?: (value: FirestoreValue) => void;
 }
 
 const TableRow: React.FC<TableRowProps> = ({
@@ -66,6 +67,7 @@ const TableRow: React.FC<TableRowProps> = ({
   setDateMenuAnchor,
   setDateMenuData,
   setTempDateValue,
+  onNavigateReference,
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
@@ -185,6 +187,7 @@ const TableRow: React.FC<TableRowProps> = ({
             setDateMenuAnchor={setDateMenuAnchor}
             setDateMenuData={setDateMenuData}
             setTempDateValue={setTempDateValue}
+            onNavigateReference={onNavigateReference}
           />
         );
       })}

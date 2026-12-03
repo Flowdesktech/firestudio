@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { serializeForEdit, normalizeEditedValue } from './firestoreUtils';
+import {
+  serializeForEdit,
+  normalizeEditedValue,
+  parseFirestoreReference,
+  isFirestoreReference,
+  getValueType,
+  formatDisplayValue,
+} from './firestoreUtils';
 
 describe('serializeForEdit', () => {
   it('serializes a Firestore timestamp to an ISO date string', () => {
@@ -62,5 +69,41 @@ describe('normalizeEditedValue', () => {
   it('passes explicit timestamp objects through unchanged', () => {
     const value = { _seconds: 1767225600, _nanoseconds: 0 };
     expect(normalizeEditedValue(value, value)).toBe(value);
+  });
+});
+
+describe('Firestore references', () => {
+  const topLevelRef = 'projects/demo-firestudio/databases/(default)/documents/users/user-1';
+  const nestedRef = 'projects/demo-firestudio/databases/(default)/documents/users/user-1/orders/order-9';
+
+  it('parses top-level and nested document references', () => {
+    expect(parseFirestoreReference(topLevelRef)).toEqual({
+      projectId: 'demo-firestudio',
+      databaseId: '(default)',
+      documentPath: 'users/user-1',
+      collectionPath: 'users',
+      documentId: 'user-1',
+    });
+    expect(parseFirestoreReference(nestedRef)).toEqual({
+      projectId: 'demo-firestudio',
+      databaseId: '(default)',
+      documentPath: 'users/user-1/orders/order-9',
+      collectionPath: 'users/user-1/orders',
+      documentId: 'order-9',
+    });
+    expect(isFirestoreReference(topLevelRef)).toBe(true);
+  });
+
+  it('rejects collection paths, plain strings, and non-strings', () => {
+    expect(parseFirestoreReference('projects/demo-firestudio/databases/(default)/documents/users')).toBeNull();
+    expect(parseFirestoreReference('users/user-1')).toBeNull();
+    expect(parseFirestoreReference(123)).toBeNull();
+    expect(isFirestoreReference('plain string')).toBe(false);
+  });
+
+  it('detects Reference type and formats it as a relative document path', () => {
+    expect(getValueType(topLevelRef)).toBe('Reference');
+    expect(getValueType('hello')).toBe('String');
+    expect(formatDisplayValue(topLevelRef, 'Reference')).toBe('users/user-1');
   });
 });
