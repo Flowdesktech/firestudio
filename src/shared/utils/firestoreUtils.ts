@@ -33,6 +33,44 @@ export interface FirestoreGeoPoint {
   _longitude: number;
 }
 
+export interface ParsedFirestoreReference {
+  projectId: string;
+  databaseId: string;
+  documentPath: string;
+  collectionPath: string;
+  documentId: string;
+}
+
+const FIRESTORE_REFERENCE_REGEX = /^projects\/([^/]+)\/databases\/([^/]+)\/documents\/(.+)$/;
+
+/**
+ * Parses a serialized Firestore DocumentReference resource path
+ * (`projects/<projectId>/databases/<databaseId>/documents/<docPath>`).
+ * Returns null if the value is not a valid document reference string.
+ */
+export const parseFirestoreReference = (value: FirestoreValue): ParsedFirestoreReference | null => {
+  if (typeof value !== 'string') return null;
+  const match = FIRESTORE_REFERENCE_REGEX.exec(value.trim());
+  if (!match) return null;
+
+  const [, projectId, databaseId, rawPath] = match;
+  const segments = rawPath.split('/').filter(Boolean);
+  if (segments.length < 2 || segments.length % 2 !== 0) return null;
+
+  return {
+    projectId,
+    databaseId,
+    documentPath: segments.join('/'),
+    collectionPath: segments.slice(0, -1).join('/'),
+    documentId: segments[segments.length - 1],
+  };
+};
+
+/**
+ * Returns true when a value is a serialized Firestore DocumentReference path.
+ */
+export const isFirestoreReference = (value: FirestoreValue): boolean => parseFirestoreReference(value) !== null;
+
 // Firestore REST API value types
 export interface FirestoreRestValue {
   stringValue?: string;
@@ -74,7 +112,7 @@ export const getValueType = (value: FirestoreValue): string => {
   if (typeof value === 'object' && '_seconds' in value) return 'Timestamp';
   if (typeof value === 'object' && '_latitude' in value) return 'GeoPoint';
   if (typeof value === 'object') return 'Map';
-  if (typeof value === 'string') return 'String';
+  if (typeof value === 'string') return isFirestoreReference(value) ? 'Reference' : 'String';
   if (typeof value === 'number') return Number.isInteger(value) ? 'Integer' : 'Number';
   if (typeof value === 'boolean') return 'Boolean';
   return typeof value;
@@ -96,6 +134,9 @@ export const formatDisplayValue = (value: FirestoreValue, type: string): string 
     return `(${gp._latitude}, ${gp._longitude})`;
   }
   if (type === 'Array' || type === 'Map') return '';
+  if (type === 'Reference' && typeof value === 'string') {
+    return parseFirestoreReference(value)?.documentPath ?? value;
+  }
   if (type === 'String') return value as string;
   return String(value);
 };
@@ -115,6 +156,7 @@ export const getTypeColor = (type: string, isDark: boolean): string => {
     Map: '#666',
     Timestamp: '#0d47a1',
     GeoPoint: '#0d47a1',
+    Reference: '#1565c0',
     Collection: '#1976d2',
     Document: '#ff9800',
   };
@@ -130,6 +172,7 @@ export const getTypeColor = (type: string, isDark: boolean): string => {
     Map: '#888',
     Timestamp: '#ce9178',
     GeoPoint: '#ce9178',
+    Reference: '#4fc3f7',
     Collection: '#1976d2',
     Document: '#ff9800',
   };

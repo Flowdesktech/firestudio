@@ -31,6 +31,7 @@ interface TableViewProps {
   formatValue: (value: FirestoreValue, type: string) => string;
   selectedRows: string[];
   setSelectedRows: React.Dispatch<React.SetStateAction<string[]>>;
+  onNavigateReference?: (value: FirestoreValue) => void;
 }
 
 const TableView: React.FC<TableViewProps> = ({
@@ -49,6 +50,7 @@ const TableView: React.FC<TableViewProps> = ({
   formatValue,
   selectedRows,
   setSelectedRows,
+  onNavigateReference,
 }) => {
   const theme = useTheme();
   const [wrapText, setWrapText] = useState(() => {
@@ -323,6 +325,7 @@ const TableView: React.FC<TableViewProps> = ({
               setDateMenuAnchor={setDateMenuAnchor}
               setDateMenuData={setDateMenuData}
               setTempDateValue={setTempDateValue}
+              onNavigateReference={onNavigateReference}
             />
           ))}
         </div>

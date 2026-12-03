@@ -16,6 +16,8 @@ export {
   parseEditValue,
   serializeForEdit,
   normalizeEditedValue,
+  parseFirestoreReference,
+  isFirestoreReference,
 } from './firestoreUtils';
 
 // Query parsing and building utilities
